@@ -72,6 +72,7 @@ internal/                  (backend implementation — not importable externally
 ├── selector/           Generic bubbletea picker — reused by cli usersetup + bridge picker/scaffold via pkg/selector
 ├── interp/             Spec §3.8 `${…}` interpolation over a document (balanced braces, `$$`, fan-out, spans, `| env` filter, verbatim passthrough, SCOPES)
 ├── fieldpath/          Dotted-path + bracket grammar for get/set/add/del
+├── mergepatch/         RFC 7386 merge of one decoded value over another, inputs untouched
 └── cache/              Shared-slot view every cache command renders (status, purge, include warm)
 
 pkg/                    Public façades (zero-cost re-exports of internal/*) — the
@@ -86,7 +87,8 @@ pkg/                    Public façades (zero-cost re-exports of internal/*) —
 ├── cache/              shared-slot status/purge/warm (Root/Status/PurgeAll/WarmIncludesDir)
 ├── selector/           bubbletea picker/fill
 ├── pflock/             file lock
-└── fieldpath/          dotted-path grammar + resolve/mutate
+├── fieldpath/          dotted-path grammar + resolve/mutate
+└── mergepatch/         RFC 7386 Apply
 ```
 
 There is no longer an `internal/target/`, `internal/sync/`,
@@ -434,6 +436,7 @@ not reach core.
 | `pkg/pflock`      | file lock                         | `WithLock`/`WithLockTimeout` (cli + bridge/forge write paths)                                                                                                                                                       |
 | `pkg/fieldpath`   | dotted-path grammar               | `Parse`/`Path`/`Segment` (derive selectors) + `Resolve`/`Set`/`Add`/`Delete`/`Result`/`Pair`/`LookupDefault` (cli get/set/add/del) + `PriorityDefault`/`EntryPriority`                                              |
 | `pkg/interp`      | `${…}` interpolation              | `Expand`/`ExpandChecked`/`ExpandFanOut`/`ExpandIn`/`ExpandFanOutIn`/`Unresolved`/`Marker`/`SpanMarker` — all three consumers compose declared templates through it                                                               |
+| `pkg/mergepatch`  | RFC 7386 merge patch              | `Apply` — overlays a document subtree over a base (cli and pf-bridge expand each `org.projectfile.deploy` configuration over `default`) |
 
 `pkg/projectfile` also grew a Phase 8 block (`WriteClean`, `ReadRaw*`,
 `ReadFromPath*`, `FromMap`, `ResolveIncludesOnly`/`StripRedundant`/`SortIncludes`
