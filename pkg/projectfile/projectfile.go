@@ -24,6 +24,11 @@ func Read(path string) (*Document, error) {
 	return internal.ReadFromPath(path)
 }
 
+// ReadURL parses the projectfile at an http(s) URL, cached and retried like an include.
+func ReadURL(url string) (*Document, error) {
+	return internal.ReadFromURL(url, internal.ReadOptions{})
+}
+
 // DetectPath returns the projectfile document path within dir, honouring the
 // recommended encoding precedence.
 func DetectPath(dir string) (string, error) {

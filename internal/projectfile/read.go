@@ -207,6 +207,22 @@ func ReadFromPathWithOptions(path string, opts ReadOptions) (*Document, error) {
 	return parseRawDocument(raw), nil
 }
 
+// ReadFromURL reads the projectfile at an http(s) URL, through the include fetcher, cache and nested includes.
+func ReadFromURL(ref string, opts ReadOptions) (*Document, error) {
+	if !isHTTPInclude(ref) {
+		return nil, fmt.Errorf("read %s: not an http(s) URL", ref)
+	}
+	raw, err := resolveIncludesChain(map[string]any{keyIncludes: []any{ref}}, "", opts, map[string]struct{}{}, true)
+	genlog.Debug("read from url", "url", ref, "keys", len(raw), "offline", opts.Offline, "err", err)
+	if err != nil {
+		return nil, err
+	}
+	if len(raw) == 0 {
+		return nil, fmt.Errorf("read %s: nothing fetched (offline and not cached)", ref)
+	}
+	return parseRawDocument(raw), nil
+}
+
 // ReadBase reads the projectfile at dir WITHOUT resolving includes.
 // Mutation commands (scan, set, add, del) use this as the write target so
 // include-inherited values are not materialised into the base file on write-back.
