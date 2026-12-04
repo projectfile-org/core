@@ -283,7 +283,7 @@ jobs:
           run: auto-go-test
           env: |-
             GOPROXY
-          mounts: /app/data/ci-cache/go:/app/.cache/go:rw
+          mounts: /app/data/ci-cache/gocache:/app/.cache/go-build:rw /app/data/ci-cache/gomodcache:/app/go/pkg/mod:rw
   source-passes-lint:
     runs-on: docker
     needs: ["runner-is-ready"]
@@ -310,7 +310,7 @@ jobs:
           env: |-
             GOPROXY
             M6E_CHECK_OUTDATED_STRICT
-          mounts: /app/data/ci-cache/go:/app/.cache/go:rw
+          mounts: /app/data/ci-cache/gocache:/app/.cache/go-build:rw /app/data/ci-cache/gomodcache:/app/go/pkg/mod:rw
       - name: auto-gosec
         if: vars.CI_SKIP_SOURCE_PASSES_LINT != 'true' && vars.CI_SKIP_AUTO_GOSEC != 'true'
         uses: projectfile/actions/run-tool@711f437b2371ba86da564452390b7e885c2d788a # v1
@@ -320,7 +320,7 @@ jobs:
           run: auto-gosec
           env: |-
             GOPROXY
-          mounts: /app/data/ci-cache/go:/app/.cache/go:rw
+          mounts: /app/data/ci-cache/gocache:/app/.cache/go-build:rw /app/data/ci-cache/gomodcache:/app/go/pkg/mod:rw
       - name: auto-jsonlint
         if: vars.CI_SKIP_SOURCE_PASSES_LINT != 'true' && vars.CI_SKIP_AUTO_JSONLINT != 'true'
         uses: projectfile/actions/run-tool@711f437b2371ba86da564452390b7e885c2d788a # v1
@@ -358,7 +358,7 @@ jobs:
           run: go vet ./...
           env: |-
             GOPROXY
-          mounts: /app/data/ci-cache/go:/app/.cache/go:rw
+          mounts: /app/data/ci-cache/gocache:/app/.cache/go-build:rw /app/data/ci-cache/gomodcache:/app/go/pkg/mod:rw
   specification-fetched:
     runs-on: docker
     if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
