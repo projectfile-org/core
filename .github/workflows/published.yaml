@@ -346,7 +346,7 @@ jobs:
           run: auto-go-test
           env: |-
             GOPROXY
-          mounts: ${{ runner.temp }}/ci-cache/gocache:/app/.cache/go-build:rw ${{ runner.temp }}/ci-cache/gomodcache:/app/go/pkg/mod:rw
+          mounts: ${{ runner.temp }}/ci-cache/gocache:/app/.cache/go-build:rw ${{ runner.temp }}/ci-cache/gomodcache:/app/.cache/go-mod:rw
       - name: save gocache
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         if: (vars.CI_SKIP_SOURCE_IS_TESTED != 'true' && vars.CI_SKIP_GO_TEST != 'true') && steps.restore-gocache.outputs.cache-hit != 'true'
@@ -411,7 +411,7 @@ jobs:
           env: |-
             GOPROXY
             M6E_CHECK_OUTDATED_STRICT
-          mounts: ${{ runner.temp }}/ci-cache/gocache:/app/.cache/go-build:rw ${{ runner.temp }}/ci-cache/gomodcache:/app/go/pkg/mod:rw
+          mounts: ${{ runner.temp }}/ci-cache/gocache:/app/.cache/go-build:rw ${{ runner.temp }}/ci-cache/gomodcache:/app/.cache/go-mod:rw
       - name: auto-gosec
         if: vars.CI_SKIP_SOURCE_PASSES_LINT != 'true' && vars.CI_SKIP_AUTO_GOSEC != 'true'
         uses: projectfile-org/actions/run-tool@711f437b2371ba86da564452390b7e885c2d788a # v1
@@ -421,7 +421,7 @@ jobs:
           run: auto-gosec
           env: |-
             GOPROXY
-          mounts: ${{ runner.temp }}/ci-cache/gocache:/app/.cache/go-build:rw ${{ runner.temp }}/ci-cache/gomodcache:/app/go/pkg/mod:rw
+          mounts: ${{ runner.temp }}/ci-cache/gocache:/app/.cache/go-build:rw ${{ runner.temp }}/ci-cache/gomodcache:/app/.cache/go-mod:rw
       - name: auto-jsonlint
         if: vars.CI_SKIP_SOURCE_PASSES_LINT != 'true' && vars.CI_SKIP_AUTO_JSONLINT != 'true'
         uses: projectfile-org/actions/run-tool@711f437b2371ba86da564452390b7e885c2d788a # v1
@@ -459,7 +459,7 @@ jobs:
           run: go vet ./...
           env: |-
             GOPROXY
-          mounts: ${{ runner.temp }}/ci-cache/gocache:/app/.cache/go-build:rw ${{ runner.temp }}/ci-cache/gomodcache:/app/go/pkg/mod:rw
+          mounts: ${{ runner.temp }}/ci-cache/gocache:/app/.cache/go-build:rw ${{ runner.temp }}/ci-cache/gomodcache:/app/.cache/go-mod:rw
       - name: save gocache
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         if: ((vars.CI_SKIP_SOURCE_PASSES_LINT != 'true' && vars.CI_SKIP_AUTO_GOLANGCI_LINT != 'true') || (vars.CI_SKIP_SOURCE_PASSES_LINT != 'true' && vars.CI_SKIP_AUTO_GOSEC != 'true') || (vars.CI_SKIP_SOURCE_PASSES_LINT != 'true' && vars.CI_SKIP_GO_VET != 'true')) && steps.restore-gocache.outputs.cache-hit != 'true'
