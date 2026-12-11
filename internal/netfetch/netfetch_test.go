@@ -118,6 +118,48 @@ func TestUnreachableHostIsRetried(t *testing.T) {
 	assert.Equal(t, Attempts(), attemptsSeen)
 }
 
+// TestDoOutlastsAServerRestart proves the default budget crosses a refused-connection window: with jitter pinned to zero, a 5 s restart succeeds on the fifth attempt, a restart at the budget edge on the last, and one past it fails.
+func TestDoOutlastsAServerRestart(t *testing.T) {
+	prevSleep, prevJitter := sleep, jitterN
+	t.Cleanup(func() { sleep = prevSleep; jitterN = prevJitter })
+	jitterN = func(int64) int64 { return 0 }
+	const budget = 11*time.Second + 500*time.Millisecond
+
+	for _, tc := range []struct {
+		name       string
+		refusedFor time.Duration
+		wantCalls  int
+		wantErr    bool
+	}{
+		{"few seconds", 5 * time.Second, 5, false},
+		{"at the budget", budget, DefaultAttempts, false},
+		{"past the budget", budget + time.Nanosecond, DefaultAttempts, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var elapsed time.Duration
+			sleep = func(ctx context.Context, d time.Duration) bool { elapsed += d; return ctx.Err() == nil }
+			calls := 0
+			client := &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+				calls++
+				if elapsed < tc.refusedFor {
+					return nil, netErr("dial tcp: connect: connection refused")
+				}
+				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("ok")), Header: http.Header{}}, nil
+			})}
+			req, err := http.NewRequest(http.MethodGet, "https://x.test/a", nil)
+			require.NoError(t, err)
+			resp, err := Do(client, req)
+			if tc.wantErr {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+				require.NoError(t, resp.Body.Close())
+			}
+			assert.Equal(t, tc.wantCalls, calls)
+		})
+	}
+}
+
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }

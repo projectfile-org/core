@@ -83,12 +83,34 @@ func TestDelayCarriesJitter(t *testing.T) {
 	assert.Greater(t, len(seen), 1, "a fixed wait would re-try a whole fleet in lockstep")
 }
 
-// TestSchedulePinsItsFixedNumbers pins the seconds the four budget constants spell, because they are written as nanoseconds rather than multiplied units.
+// TestSchedulePinsItsFixedNumbers pins the numbers the budget constants spell, because they are written as nanoseconds rather than multiplied units.
 func TestSchedulePinsItsFixedNumbers(t *testing.T) {
 	assert.Equal(t, 10*time.Second, DefaultTimeout)
+	assert.Equal(t, 6, DefaultAttempts)
 	assert.Equal(t, 250*time.Millisecond, baseDelay)
 	assert.Equal(t, 4*time.Second, MaxDelay)
 	assert.Equal(t, 30*time.Second, MaxRetryAfter)
+}
+
+// TestDefaultRetryBudgetOutlastsARestart pins the default schedule's total wait: five waits summing 11.5 s without jitter and 12.75 s at the widest.
+func TestDefaultRetryBudgetOutlastsARestart(t *testing.T) {
+	prev := jitterN
+	t.Cleanup(func() { jitterN = prev })
+
+	budget := func(jitter func(int64) int64) time.Duration {
+		jitterN = jitter
+		var total time.Duration
+		for attempt := 2; attempt <= DefaultAttempts; attempt++ {
+			total += Delay(attempt)
+		}
+		return total
+	}
+
+	minBudget := budget(func(int64) int64 { return 0 })
+	maxBudget := budget(func(n int64) int64 { return n - 1 })
+	assert.Equal(t, 11*time.Second+500*time.Millisecond, minBudget)
+	assert.Equal(t, 12*time.Second+750*time.Millisecond, maxBudget)
+	assert.Greater(t, minBudget, 10*time.Second, "the shortest budget must outlast a restart of a few seconds")
 }
 
 // TestDelayJitterSpansTheWholeBase pins that the widest wait is base+base, so the jitter bound is inclusive of base itself.

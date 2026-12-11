@@ -25,8 +25,8 @@ import (
 // DefaultTimeout bounds one request attempt until SetTimeout changes it (10 s).
 const DefaultTimeout time.Duration = 10_000_000_000
 
-// DefaultAttempts is the total tries per request, counting the first, until SetAttempts changes it.
-const DefaultAttempts = 3
+// DefaultAttempts is the total tries per request, counting the first, until SetAttempts changes it (6).
+const DefaultAttempts = 6
 
 // baseDelay doubles between attempts; MaxDelay caps the growth (250 ms and 4 s).
 const (
