@@ -991,6 +991,21 @@ func TestResolveIncludes_MissingLocalTransitiveSkipped(t *testing.T) {
 	assert.Contains(t, kwSlice(t, resolved), "from-a", "present fragment still merges despite nested miss")
 }
 
+// TestResolveIncludes_UnparseableLocalIsHardError proves a listed include that fails to parse aborts, naming path, line and message.
+func TestResolveIncludes_UnparseableLocalIsHardError(t *testing.T) {
+	dir := t.TempDir()
+	writeInc(t, dir, "valid.yaml", "keywords:\n  - from-valid\n")
+	writeInc(t, dir, "broken.yaml", "keywords:\n  - from-broken\nbroken: value: x\n")
+	basePath := writeInc(t, dir, "base.yaml",
+		"includes:\n  - valid.yaml\n  - broken.yaml\n  - missing.yaml\n")
+
+	_, err := resolveIncludes(readInc(t, basePath), dir, basePath, ReadOptions{})
+	require.Error(t, err, "an existing include that fails to parse must abort, not be dropped")
+	assert.Contains(t, err.Error(), "broken.yaml", "error must name the unparseable include")
+	assert.Contains(t, err.Error(), "line 3", "error must carry the parser's line")
+	assert.Contains(t, err.Error(), "yaml:", "error must carry the parser's message")
+}
+
 // TestRedundantIncludes_Transitive proves the astro→node case: a base that
 // lists both a framework fragment and the language fragment the framework
 // already pulls in flags the language as redundant-via-framework.

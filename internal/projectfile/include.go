@@ -1100,12 +1100,12 @@ func resolveIncludesChain(raw map[string]any, baseDir string, opts ReadOptions, 
 		if r.fetchErr != nil {
 			return nil, fmt.Errorf("include %q: %w", ref, r.fetchErr)
 		}
-		// Skipped offline include returns nil data — skip merge.
-		if r.data == nil {
-			continue
-		}
 		if r.parseErr != nil {
 			return nil, fmt.Errorf("include %q: parse: %w", ref, r.parseErr)
+		}
+		// Skipped include (offline or missing) returns nil data — skip merge.
+		if r.data == nil {
+			continue
 		}
 		inc := r.doc
 		pathHint := r.hint
