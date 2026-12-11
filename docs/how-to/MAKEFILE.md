@@ -31,7 +31,7 @@ Regenerate committed GHA + Forgejo workflows from org.projectfile.ci
 
 Apply gofix rewrites to Go code
 
-`go fix ./...`
+`go fix work`
 
 > Image: GO_TOOL_IMAGE
 
@@ -39,7 +39,7 @@ Apply gofix rewrites to Go code
 
 Format Go source with gofmt
 
-`go fmt ./...`
+`go fmt work`
 
 > Image: GO_TOOL_IMAGE
 
@@ -55,7 +55,7 @@ Format the staged Go source with gofmt
 
 Prune and sync go.mod dependencies
 
-`go mod tidy`
+`.makefile/library/scripts/go-mod-tidy.sh`
 
 > Image: GO_TOOL_IMAGE
 
@@ -583,7 +583,7 @@ Enforce folder naming conventions
 
 Report suspicious Go constructs
 
-`go vet ./...`
+`go vet work`
 
 > Image: GO_TOOL_IMAGE
 
@@ -809,6 +809,12 @@ Regenerate docs/how-to/MAKEFILE.md from the #@ help annotations
 
 Update the .makefile/ submodules, then regenerate docs/how-to/MAKEFILE.md
 
+### `m6e-update-and-commit`
+
+Update and commit the .makefile/ submodules in one step
+
+> *Internal target*
+
 ### `pf-bridge-list`
 
 List available projectfile bridges
@@ -882,14 +888,6 @@ Clone or update projectfile/specification into _specification/ for the conforman
 `.scripts/fetch-specification.sh`
 
 > Image: host runner
-
-## Meta
-
-### `m6e-update-and-commit`
-
-Update and commit the .makefile/ submodules in one step
-
-> *Internal target*
 
 ## Release
 
