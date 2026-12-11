@@ -33,5 +33,5 @@ keywords:
   - schema
   - validate
   - go-module
-version: 2.22.1
-date-released: "2026-12-07"
+version: 2.23.0
+date-released: "2026-12-10"
