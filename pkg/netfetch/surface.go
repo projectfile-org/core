@@ -24,6 +24,8 @@ var (
 	ResetRequests = internal.ResetRequests
 	// Sleep waits one backoff step and reports whether the caller may try again.
 	Sleep = internal.Sleep
+	// NoBackoff drops the wait between attempts for a consumer's tests and returns the restore.
+	NoBackoff = internal.NoBackoff
 )
 
 // DefaultTimeout bounds one attempt until SetTimeout changes it.
