@@ -184,34 +184,36 @@ type TargetDefault struct {
 }
 
 var (
-	loadOnce sync.Once
-	cached   *Config
-	// ignored short-circuits Load() to return an empty Config — used by the
-	// root --ignore-user-config flag for one-off runs that want pristine
-	// "no personal defaults applied" behavior (debugging, reproducible CI,
-	// comparing output against a teammate's). Toggling this clears the
-	// cache so the next Load() respects the new state.
+	mu sync.Mutex
+	// cached is the loaded config, valid once loaded is true.
+	cached *Config
+	// loaded reports whether cached holds a load result.
+	loaded bool
+	// ignored short-circuits Load() to return an empty Config — used by the root --ignore-user-config flag for pristine one-off runs.
 	ignored bool
 )
 
-// SetIgnored toggles the "ignore user config" flag. When true, subsequent
-// Load() calls return a zero-value Config regardless of what's on disk.
-// Resets the load cache so a SetIgnored(false) right after Load() refreshes
-// rather than returning the stale empty Config.
+// SetIgnored toggles the ignore flag and clears the cache so the next Load() respects it.
 func SetIgnored(b bool) {
+	mu.Lock()
+	defer mu.Unlock()
 	ignored = b
-	Reset()
+	cached = nil
+	loaded = false
 }
 
 // Load returns a copy of the cached config; the caller may mutate the result freely.
 func Load() *Config {
-	loadOnce.Do(func() {
+	mu.Lock()
+	defer mu.Unlock()
+	if !loaded {
 		if ignored {
 			cached = &Config{}
-			return
+		} else {
+			cached = readFromDisk()
 		}
-		cached = readFromDisk()
-	})
+		loaded = true
+	}
 	return cloneConfig(cached)
 }
 
@@ -237,8 +239,10 @@ func cloneConfig(c *Config) *Config {
 // this when they want to validate the file-read path; not exported beyond
 // the package boundary in practice.
 func Reset() {
-	loadOnce = sync.Once{}
+	mu.Lock()
+	defer mu.Unlock()
 	cached = nil
+	loaded = false
 }
 
 // PathFor returns the per-user override for filename's on-disk path, or "" if

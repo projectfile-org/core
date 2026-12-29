@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/pelletier/go-toml/v2"
@@ -502,6 +503,31 @@ func TestReadFromDiskVanishedBetweenStatAndRead(t *testing.T) {
 	require.NoError(t, os.Remove(filepath.Join(dir, entries[0].Name())))
 
 	assert.Equal(t, &Config{}, Load(), "a vanished config is not an error")
+}
+
+// TestLoadResetConcurrent pins that Load, Reset and SetIgnored never race each other.
+func TestLoadResetConcurrent(t *testing.T) {
+	base := useTempXDG(t)
+	writeConfigFile(t, base, extYAML, yamlOf(t, &Config{Identity: IdentitySection{Email: "race@example.com"}}))
+
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for range 50 {
+				_ = Load()
+				Reset()
+				SetIgnored(false)
+				SetIgnored(true)
+			}
+		}()
+	}
+	wg.Wait()
+
+	SetIgnored(false)
+	Reset()
+	assert.Equal(t, "race@example.com", Load().Identity.Email)
 }
 
 func TestResetRereadsDisk(t *testing.T) {
