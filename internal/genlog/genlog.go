@@ -11,6 +11,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"charm.land/lipgloss/v2"
 	"charm.land/log/v2"
@@ -35,10 +36,10 @@ var (
 	colorMode = ColorAuto
 	// profiles caches each file's resolved profile, since detection can exec `tmux info`.
 	profiles = map[*os.File]colorprofile.Profile{}
-	// Quiet suppresses Decision/Section/Plain/Info/Debug output; warnings, errors and Success are NEVER suppressed.
-	Quiet bool
-	// Verbose writes Info and Debug straight through. Off by default; enabled by --verbose or PF_CLI_VERBOSE=1.
-	Verbose bool
+	// quietFlag suppresses Decision/Section/Plain/Info/Debug output; warnings, errors and Success are NEVER suppressed.
+	quietFlag atomic.Bool
+	// verboseFlag writes Info and Debug straight through. Off by default; enabled by --verbose or PF_CLI_VERBOSE=1.
+	verboseFlag atomic.Bool
 	// debugLines buffers Debug output while neither Verbose nor Quiet applies; FlushDebug dumps it only under Verbose.
 	debugLines []string
 )
@@ -53,12 +54,18 @@ const (
 // maxBufferedDebug caps the failure-context ring; beyond it the oldest line drops.
 const maxBufferedDebug = 500
 
-// SetQuiet drives Quiet across the module boundary (a value alias would copy the var).
-func SetQuiet(b bool) { Quiet = b }
+// isQuiet reports whether quiet mode suppresses the informational surfaces.
+func isQuiet() bool { return quietFlag.Load() }
 
-// SetVerbose drives Verbose across the module boundary and opens the logger level for Debug.
+// isVerbose reports whether verbose traces write straight through.
+func isVerbose() bool { return verboseFlag.Load() }
+
+// SetQuiet drives the quiet toggle across the module boundary (a value alias would copy the var).
+func SetQuiet(b bool) { quietFlag.Store(b) }
+
+// SetVerbose drives the verbose toggle across the module boundary and opens the logger level for Debug.
 func SetVerbose(b bool) {
-	Verbose = b
+	verboseFlag.Store(b)
 	if b {
 		L().SetLevel(log.DebugLevel)
 	} else {
@@ -104,7 +111,7 @@ func L() *log.Logger {
 	defer mu.Unlock()
 	if logger == nil {
 		level := log.InfoLevel
-		if Verbose {
+		if isVerbose() {
 			level = log.DebugLevel
 		}
 		logger = log.NewWithOptions(output, log.Options{
@@ -197,10 +204,10 @@ func SetResultOutput(w io.Writer) {
 
 // Debug buffers an operational trace line (OTEL severity 5); shown only under Verbose, never under Quiet.
 func Debug(msg string, kv ...any) {
-	if Quiet {
+	if isQuiet() {
 		return
 	}
-	if Verbose {
+	if isVerbose() {
 		L().Debug(msg, kv...)
 		return
 	}
@@ -218,8 +225,8 @@ func FlushDebug() {
 	mu.Lock()
 	lines := debugLines
 	debugLines = nil
-	verbose := Verbose
-	quiet := Quiet
+	verbose := isVerbose()
+	quiet := isQuiet()
 	mu.Unlock()
 	if len(lines) == 0 || !verbose || quiet {
 		return
@@ -256,7 +263,7 @@ func debugLine(msg string, kv ...any) string {
 
 // Info emits an operational log line, hidden unless Verbose is true and Quiet is false.
 func Info(msg string, kv ...any) {
-	if !Verbose || Quiet {
+	if !isVerbose() || isQuiet() {
 		return
 	}
 	L().Info(msg, kv...)
@@ -279,7 +286,7 @@ func Success(s string) {
 
 // Section prints a digest header; verbose-only since the Decision rows it frames are debug by default.
 func Section(title string) {
-	if Quiet || !Verbose {
+	if isQuiet() || !isVerbose() {
 		return
 	}
 	fmt.Fprintf(Styled(currentOutput()), "\n%s\n", lipgloss.NewStyle().Bold(true).Render(title))
@@ -287,7 +294,7 @@ func Section(title string) {
 
 // Decision logs one column-aligned per-field assembly row; suppressed when Quiet is true.
 func Decision(field, value, source, override string) {
-	if Quiet {
+	if isQuiet() {
 		return
 	}
 	decisionRow(field, value, source, override)
@@ -295,10 +302,10 @@ func Decision(field, value, source, override string) {
 
 // DebugRow renders one Decision-shaped row at debug severity: immediate under Verbose, buffered otherwise, dropped under Quiet.
 func DebugRow(field, value, source, override string) {
-	if Quiet {
+	if isQuiet() {
 		return
 	}
-	if Verbose {
+	if isVerbose() {
 		fmt.Fprintln(Styled(currentOutput()), decisionRowString(field, value, source, override))
 		return
 	}
@@ -328,7 +335,7 @@ func decisionRowString(field, value, source, override string) string {
 
 // Plain prints an unstyled result line to the result writer ("LICENSE (created)"); suppressed under Quiet.
 func Plain(s string) {
-	if Quiet {
+	if isQuiet() {
 		return
 	}
 	fmt.Fprintln(currentResults(), s)

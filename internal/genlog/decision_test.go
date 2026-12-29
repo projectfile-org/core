@@ -49,7 +49,7 @@ func TestSetQuietCrossesTheModuleBoundary(t *testing.T) {
 	require.NotEmpty(t, buf.String(), "a decision row prints when not quiet")
 
 	SetQuiet(true)
-	assert.True(t, Quiet, "the getter must see what the setter set")
+	assert.True(t, isQuiet(), "the getter must see what the setter set")
 	buf.Reset()
 
 	Decision("field", "value", "src", "")
@@ -66,7 +66,7 @@ func TestSetQuietCrossesTheModuleBoundary(t *testing.T) {
 	assert.Contains(t, buf.String(), "broken")
 
 	SetQuiet(false)
-	assert.False(t, Quiet)
+	assert.False(t, isQuiet())
 	buf.Reset()
 	Decision("field", "value", "src", "")
 	assert.NotEmpty(t, buf.String(), "un-quitting takes effect immediately")

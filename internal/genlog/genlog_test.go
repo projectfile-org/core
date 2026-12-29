@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/charmbracelet/colorprofile"
@@ -21,7 +22,7 @@ func isolateOutput(t *testing.T) *bytes.Buffer {
 	var buf bytes.Buffer
 	SetOutput(&buf)
 	SetResultOutput(&buf)
-	Quiet = false
+	SetQuiet(false)
 	SetVerbose(false)
 	mu.Lock()
 	debugLines = nil
@@ -29,7 +30,7 @@ func isolateOutput(t *testing.T) *bytes.Buffer {
 	t.Cleanup(func() {
 		SetResultOutput(os.Stdout)
 		require.NoError(t, SetColor(ColorAuto))
-		Quiet = false
+		SetQuiet(false)
 		SetVerbose(false)
 		mu.Lock()
 		debugLines = nil
@@ -82,7 +83,7 @@ func TestWarnDoesNotFlushDebug(t *testing.T) {
 
 func TestSuccessShownUnderQuiet(t *testing.T) {
 	buf := isolateOutput(t)
-	Quiet = true
+	SetQuiet(true)
 	Success("all green")
 	assert.Contains(t, buf.String(), "✓")
 	assert.Contains(t, buf.String(), "all green")
@@ -113,7 +114,7 @@ func TestDebugRingKeepsNewest(t *testing.T) {
 
 func TestQuietSuppressesDebug(t *testing.T) {
 	buf := isolateOutput(t)
-	Quiet = true
+	SetQuiet(true)
 	Debug("quiet op")
 	Info("quiet info")
 	DebugRow("f", "v", "s", "")
@@ -197,6 +198,31 @@ func TestDumpDebugIgnoresVerbose(t *testing.T) {
 	assert.Contains(t, dump.String(), "crash context")
 	assert.NotContains(t, dump.String(), "\x1b[", "a dump file carries no escapes")
 	assert.Zero(t, DumpDebug(&dump), "the dump clears the buffer")
+}
+
+// TestTogglesConcurrentWithLogging pins that the quiet/verbose toggles never race a log call.
+func TestTogglesConcurrentWithLogging(t *testing.T) {
+	isolateOutput(t)
+	SetOutput(io.Discard)
+	SetResultOutput(io.Discard)
+
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for range 50 {
+				SetQuiet(true)
+				SetVerbose(true)
+				Debug("op")
+				Info("op")
+				Decision("f", "v", "s", "")
+				SetQuiet(false)
+				SetVerbose(false)
+			}
+		}()
+	}
+	wg.Wait()
 }
 
 func TestStyledHonoursALaterColourChoice(t *testing.T) {
