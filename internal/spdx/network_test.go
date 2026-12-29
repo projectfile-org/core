@@ -581,6 +581,113 @@ func TestWarmAllIsSilentWhenNothingIsDeprecated(t *testing.T) {
 	assert.NotContains(t, buf.String(), "skipped deprecated ids", "no deprecated id means no skip trace")
 }
 
+// seedEmptyCache writes a zero-byte entry for id, the truncated-write poison.
+func seedEmptyCache(t *testing.T, id string) {
+	t.Helper()
+	dir, err := spdx.CacheDir()
+	require.NoError(t, err)
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, id+".txt"), nil, 0o644))
+}
+
+// TestTextEmptyCacheEntryIsMissOffline pins that an empty entry never resolves as a success.
+func TestTextEmptyCacheEntryIsMissOffline(t *testing.T) {
+	isolateCache(t)
+	spdx.SetEmbedded(nil)
+	seedEmptyCache(t, testMIT)
+
+	_, err := spdx.Text(testMIT, spdx.Options{Offline: true})
+	require.Error(t, err)
+	assert.ErrorIs(t, err, spdx.ErrOffline)
+	assert.Empty(t, spdx.CachedIDs(), "the empty entry must be discarded, not served")
+}
+
+// TestTextEmptyCacheEntryRefetchesOnline pins that an empty entry falls through to fetch.
+func TestTextEmptyCacheEntryRefetchesOnline(t *testing.T) {
+	isolateCache(t)
+	spdx.SetEmbedded(nil)
+	seedEmptyCache(t, testMIT)
+	rec := serve(t, func(*http.Request) (*http.Response, error) {
+		return respond(http.StatusOK, "fetched MIT body"), nil
+	})
+
+	got, err := spdx.Text(testMIT, spdx.Options{})
+	require.NoError(t, err)
+	assert.Equal(t, "fetched MIT body", got)
+	assert.Equal(t, 1, rec.count())
+	assert.Equal(t, []string{testMIT}, spdx.CachedIDs())
+}
+
+// TestCachedIDsAndStatusSkipEmptyEntries pins that listings never count an empty file as a licence.
+func TestCachedIDsAndStatusSkipEmptyEntries(t *testing.T) {
+	isolateCache(t)
+	spdx.SetEmbedded(nil)
+	seedCache(t, testMIT)
+	seedEmptyCache(t, testISC)
+
+	assert.Equal(t, []string{testMIT}, spdx.CachedIDs())
+	assert.Equal(t, 1, spdx.Status().Cached)
+}
+
+// TestTextUpstreamEmptyBodyIsError pins that an empty 200 never becomes a cached success.
+func TestTextUpstreamEmptyBodyIsError(t *testing.T) {
+	isolateCache(t)
+	spdx.SetEmbedded(nil)
+	serve(t, func(*http.Request) (*http.Response, error) { return respond(http.StatusOK, ""), nil })
+
+	_, err := spdx.Text(testMIT, spdx.Options{})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "empty response")
+	assert.Empty(t, spdx.CachedIDs(), "an empty body must not be cached")
+}
+
+// blockCacheSlot turns the resolved cache dir into a regular file so every write fails.
+func blockCacheSlot(t *testing.T, xdg string) {
+	t.Helper()
+	require.NoError(t, os.MkdirAll(filepath.Join(xdg, "pf"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(xdg, "pf", "spdx"), []byte("x"), 0o644))
+}
+
+// TestTextReturnsBodyWhenCacheWriteFails pins that a failed cache write still returns the fetched text.
+func TestTextReturnsBodyWhenCacheWriteFails(t *testing.T) {
+	xdg := isolateCache(t)
+	spdx.SetEmbedded(nil)
+	blockCacheSlot(t, xdg)
+	serve(t, func(*http.Request) (*http.Response, error) { return respond(http.StatusOK, "body"), nil })
+
+	got, err := spdx.Text(testMIT, spdx.Options{})
+	require.NoError(t, err)
+	assert.Equal(t, "body", got)
+}
+
+// TestWarmAllRefetchesEmptyCacheEntry pins that an empty entry counts as a fetch, never as cached.
+func TestWarmAllRefetchesEmptyCacheEntry(t *testing.T) {
+	isolateCache(t)
+	spdx.SetEmbedded(nil)
+	seedEmptyCache(t, testMIT)
+	serveLicenseList(t, licenseListJSON(entry(testMIT, false), entry(testApache, false)),
+		map[string]string{testMIT: bodyMIT, testApache: "apache body"})
+
+	_, cached, fetched, err := spdx.WarmAll()
+	require.NoError(t, err)
+	assert.Equal(t, 0, cached)
+	assert.Equal(t, 2, fetched)
+	assert.Equal(t, []string{testApache, testMIT}, spdx.CachedIDs())
+}
+
+// TestWarmAllCountsOnlySuccessfulWrites pins that a failed write is never reported as fetched.
+func TestWarmAllCountsOnlySuccessfulWrites(t *testing.T) {
+	xdg := isolateCache(t)
+	spdx.SetEmbedded(nil)
+	blockCacheSlot(t, xdg)
+	serveLicenseList(t, licenseListJSON(entry(testMIT, false)), map[string]string{testMIT: bodyMIT})
+
+	_, cached, fetched, err := spdx.WarmAll()
+	require.NoError(t, err)
+	assert.Equal(t, 0, cached)
+	assert.Equal(t, 0, fetched, "a failed cache write must not count as fetched")
+}
+
 // captureDebug isolates the trace stream and arms it so one test reads every Debug line the run emits.
 func captureDebug(t *testing.T) *bytes.Buffer {
 	t.Helper()

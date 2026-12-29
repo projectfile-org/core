@@ -213,8 +213,13 @@ func Text(id string, opts Options) (string, error) {
 	cp, cpErr := cachePath(id)
 	if cpErr == nil {
 		if b, err := os.ReadFile(cp); err == nil { // #nosec G304 -- path derived from XDG + id, no user-controlled traversal vector
-			genlog.Debug("spdx text from cache", "id", id)
-			return string(b), nil
+			if len(b) == 0 {
+				genlog.Warn("spdx cache entry is empty; discarding", "id", id)
+				_ = os.Remove(cp)
+			} else {
+				genlog.Debug("spdx text from cache", "id", id)
+				return string(b), nil
+			}
 		}
 	}
 	if opts.Offline {
@@ -225,10 +230,40 @@ func Text(id string, opts Options) (string, error) {
 		return "", err
 	}
 	if cpErr == nil {
-		_ = os.MkdirAll(filepath.Dir(cp), 0o755)  // #nosec G301 -- best-effort cache directory under XDG
-		_ = os.WriteFile(cp, []byte(body), 0o644) // #nosec G306 -- license text, world-readable by intent
+		if werr := writeCacheFile(cp, []byte(body)); werr != nil {
+			genlog.Warn("spdx cache write failed", "id", id, "err", werr.Error())
+		}
 	}
 	return body, nil
+}
+
+// writeCacheFile replaces path atomically so a concurrent reader never sees a truncated file.
+func writeCacheFile(path string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil { // #nosec G301 -- best-effort cache directory under XDG
+		return err
+	}
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
+	if err != nil {
+		return err
+	}
+	if _, err := f.Write(data); err != nil {
+		_ = f.Close()
+		_ = os.Remove(f.Name())
+		return err
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(f.Name())
+		return err
+	}
+	if err := os.Chmod(f.Name(), 0o644); err != nil { // #nosec G302 -- license text, world-readable by intent
+		_ = os.Remove(f.Name())
+		return err
+	}
+	if err := os.Rename(f.Name(), path); err != nil {
+		_ = os.Remove(f.Name())
+		return err
+	}
+	return nil
 }
 
 // EmbeddedIDs returns the sorted list of SPDX ids available from the registered
@@ -279,6 +314,9 @@ func CachedIDs() []string {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".txt") {
 			continue
 		}
+		if info, err := e.Info(); err != nil || info.Size() == 0 {
+			continue
+		}
 		out = append(out, strings.TrimSuffix(e.Name(), ".txt"))
 	}
 	sort.Strings(out)
@@ -287,24 +325,7 @@ func CachedIDs() []string {
 
 // Status returns the count of embedded and cached SPDX texts.
 func Status() CacheStatus {
-	embedded := EmbeddedIDs()
-	cached := 0
-	embSet := make(map[string]bool, len(embedded))
-	for _, id := range embedded {
-		embSet[id] = true
-	}
-	cd := cacheDir()
-	entries, err := os.ReadDir(cd)
-	if err != nil {
-		return CacheStatus{Embedded: len(embedded), Cached: 0}
-	}
-	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".txt") {
-			continue
-		}
-		cached++
-	}
-	return CacheStatus{Embedded: len(embedded), Cached: cached}
+	return CacheStatus{Embedded: len(EmbeddedIDs()), Cached: len(CachedIDs())}
 }
 
 func cacheDir() string {
@@ -437,17 +458,21 @@ func WarmAll() (embeddedCount, cachedCount, fetchedCount int, err error) {
 		if cpErr != nil {
 			continue
 		}
-		if _, err := os.Stat(cp); err == nil {
+		if fi, err := os.Stat(cp); err == nil && fi.Size() > 0 {
 			cachedCount++
 			continue
+		} else if err == nil {
+			_ = os.Remove(cp)
 		}
 		text, ferr := fetch(id)
 		if ferr != nil {
 			genlog.Warn("spdx warm: skip", "id", id, "err", ferr.Error())
 			continue
 		}
-		_ = os.MkdirAll(filepath.Dir(cp), 0o755)  // #nosec G301
-		_ = os.WriteFile(cp, []byte(text), 0o644) // #nosec G306
+		if werr := writeCacheFile(cp, []byte(text)); werr != nil {
+			genlog.Warn("spdx warm: cache write failed", "id", id, "err", werr.Error())
+			continue
+		}
 		fetchedCount++
 		genlog.Debug("spdx warmed", "id", id)
 	}
@@ -496,6 +521,9 @@ func fetch(id string) (string, error) {
 	}
 	if len(body) > maxSPDXTextBytes {
 		return "", fmt.Errorf("spdx fetch %s: response exceeds %d bytes", id, maxSPDXTextBytes)
+	}
+	if len(body) == 0 {
+		return "", fmt.Errorf("spdx fetch %s: empty response", id)
 	}
 	return string(body), nil
 }

@@ -106,6 +106,8 @@ funding, …) and their accessors live in `../bridge/internal/pfmodel`.
 1. Upstream fetch from
     `raw.githubusercontent.com/spdx/license-list-data/main/text/<id>.txt` through `netfetch`. Skipped when `opts.Offline`.
 
+Cache writes are temp+rename, and an empty cache entry is discarded as a miss (refetched online, `ErrOffline` offline) — a kill mid-write can no longer poison the slot, and `CachedIDs`/`Status`/`WarmAll` never count an empty file.
+
 `spdx.Substitute` is best-effort for the common placeholder families:
 `[year]`, `<year>`, `[fullname]`, `[name of copyright owner]`,
 `[name of author]`, plus the angle-bracket MIT/BSD variants
@@ -389,7 +391,7 @@ Every status line, decision trace, and warning the CLI emits goes through
 - `Decision(field, value, source, override)` — per-field decision trace emitted by each bridge. Column-aligned for scanability.
 - `Debug(msg, kv...)` / `DebugRow(field, value, source, override)` — Verbose-only traces (immediate under Verbose, ring-capped buffer otherwise, dumped by `FlushDebug` only under Verbose, dropped under Quiet). Levels carry OTEL severity numbers (`SeverityDebug/Info/Warn/Error`) and print as 5-column `DEBUG` / `INFO ` / `WARN ` / `ERROR` / `FATAL`.
 - `Success(s)` — green checkmark line, shown ALWAYS, even under `Quiet` (completed-work confirmations).
-- `Quiet` — suppresses Decision/Section/Plain/Info/Debug output. Warnings, errors and Success are NEVER suppressed.
+- `Quiet` — suppresses Decision/Section/Plain/Info/Debug output. Warnings, errors and Success are NEVER suppressed. Both toggles are `atomic.Bool`s behind `SetQuiet`/`SetVerbose`, safe to read from concurrent fetch goroutines.
 - `Verbose` — gates operational log lines (file detection, include resolution, lock acquisition), writes Debug straight through, and arms `FlushDebug`. Off by default; enabled by `--verbose` or `PF_CLI_VERBOSE=1`.
 
 ## File locking (`internal/pflock/`)
