@@ -146,10 +146,7 @@ func reconcilePeople(base, pre, post []Person) []Person {
 	out := append([]Person(nil), base...)
 
 	// Modified entries: indices 0..minLen-1 that differ.
-	minLen := len(pre)
-	if len(post) < minLen {
-		minLen = len(post)
-	}
+	minLen := min(len(post), len(pre))
 	for i := range minLen {
 		if reflect.DeepEqual(pre[i], post[i]) {
 			continue
@@ -179,10 +176,7 @@ func reconcileOrgs(base, pre, post []Organization) []Organization {
 	}
 	out := append([]Organization(nil), base...)
 
-	minLen := len(pre)
-	if len(post) < minLen {
-		minLen = len(post)
-	}
+	minLen := min(len(post), len(pre))
 	for i := range minLen {
 		if reflect.DeepEqual(pre[i], post[i]) {
 			continue
@@ -208,10 +202,7 @@ func reconcileRepos(base, pre, post []Repository) []Repository {
 	}
 	out := append([]Repository(nil), base...)
 
-	minLen := len(pre)
-	if len(post) < minLen {
-		minLen = len(post)
-	}
+	minLen := min(len(post), len(pre))
 	for i := range minLen {
 		if reflect.DeepEqual(pre[i], post[i]) {
 			continue
@@ -239,10 +230,7 @@ func reconcileLinks(base, pre, post []Link) []Link {
 	}
 	out := append([]Link(nil), base...)
 
-	minLen := len(pre)
-	if len(post) < minLen {
-		minLen = len(post)
-	}
+	minLen := min(len(post), len(pre))
 	for i := range minLen {
 		if reflect.DeepEqual(pre[i], post[i]) {
 			continue

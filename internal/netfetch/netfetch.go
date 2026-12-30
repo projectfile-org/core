@@ -192,8 +192,7 @@ func drain(body io.ReadCloser) {
 
 // transient reports a failure worth retrying: a network error, a timeout or a dropped connection, never a client policy refusal.
 func transient(err error) bool {
-	var ue *url.Error
-	if errors.As(err, &ue) {
+	if ue, ok := errors.AsType[*url.Error](err); ok {
 		err = ue.Err
 	}
 	var ne net.Error

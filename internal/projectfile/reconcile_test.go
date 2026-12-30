@@ -5,6 +5,7 @@
 package projectfile
 
 import (
+	"maps"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -276,9 +277,7 @@ func TestReconcileBaseExtensionsChangedNamespace(t *testing.T) {
 func TestReconcileBaseNestedExtensionsKeepIncludeData(t *testing.T) {
 	nested := func(tools map[string]any, extra map[string]any) map[string]any {
 		pf := map[string]any{"ci": map[string]any{"tools": tools}}
-		for k, v := range extra {
-			pf[k] = v
-		}
+		maps.Copy(pf, extra)
 		return map[string]any{testExtRoot: map[string]any{BaseName: pf}}
 	}
 

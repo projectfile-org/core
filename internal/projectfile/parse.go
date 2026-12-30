@@ -4,6 +4,8 @@
 
 package projectfile
 
+import "maps"
+
 // FromMap rebuilds a typed Document from a raw map produced by ToMap (or
 // by an external mutation step). Mirror of Read's parse stage exposed for
 // the fieldpath mutation helpers, which do map-based edits then need a
@@ -174,9 +176,7 @@ func parsePeople(raw []any) []Person {
 		}
 		if v, ok := m["handles"].(map[string]any); ok {
 			p.Handles = make(map[string]any, len(v))
-			for k, val := range v {
-				p.Handles[k] = val
-			}
+			maps.Copy(p.Handles, v)
 		}
 		p.Extra = collectExtra(m, personKnownKeys)
 		out = append(out, p)
@@ -203,9 +203,7 @@ func parseOrganizations(raw []any) []Organization {
 		}
 		if v, ok := m["handles"].(map[string]any); ok {
 			o.Handles = make(map[string]any, len(v))
-			for k, val := range v {
-				o.Handles[k] = val
-			}
+			maps.Copy(o.Handles, v)
 		}
 		o.Extra = collectExtra(m, organizationKnownKeys)
 		out = append(out, o)

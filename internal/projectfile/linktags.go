@@ -4,6 +4,8 @@
 
 package projectfile
 
+import "slices"
+
 // keyTags is the §139 additional-key name a link carries its advisory
 // capability list under — an unknown key preserved in Link.Extra, not a
 // reserved field.
@@ -38,10 +40,5 @@ func LinkTags(l Link) []string {
 
 // LinkHasTag reports whether l carries tag, tolerating a nil Extra.
 func LinkHasTag(l Link, tag string) bool {
-	for _, t := range LinkTags(l) {
-		if t == tag {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(LinkTags(l), tag)
 }

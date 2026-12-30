@@ -4,6 +4,8 @@
 
 package projectfile
 
+import "maps"
+
 import "strings"
 
 // PersonConflict describes a non-mergeable disagreement between two records
@@ -266,9 +268,7 @@ func findRawEntityMatch(haystack []any, needle map[string]any, nameCanon func(ma
 // other scalar types are replaced by winner outright.
 func mergeRawEntity(loser, winner map[string]any) map[string]any {
 	out := make(map[string]any, len(loser)+len(winner))
-	for k, v := range loser {
-		out[k] = v
-	}
+	maps.Copy(out, loser)
 	for k, wv := range winner {
 		lv, exists := out[k]
 		if !exists {

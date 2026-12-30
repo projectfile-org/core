@@ -245,10 +245,7 @@ func TestBackoffStopsWhenContextDies(t *testing.T) {
 
 func TestDelayGrowsUnderCap(t *testing.T) {
 	for attempt := 1; attempt <= 8; attempt++ {
-		base := baseDelay << (attempt - 1)
-		if base > MaxDelay {
-			base = MaxDelay
-		}
+		base := min(baseDelay<<(attempt-1), MaxDelay)
 		d := Delay(attempt)
 		assert.GreaterOrEqual(t, d, base, "attempt %d", attempt)
 		assert.LessOrEqual(t, d, base+baseDelay, "attempt %d", attempt)

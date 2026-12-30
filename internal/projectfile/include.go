@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -149,9 +150,7 @@ func verifyPin(ref, pin, source string, data []byte) error {
 // concatenate-then-dedup contract.
 func deepMerge(winner, loser map[string]any) map[string]any {
 	out := make(map[string]any, len(loser)+len(winner))
-	for k, v := range loser {
-		out[k] = v
-	}
+	maps.Copy(out, loser)
 	for k, wv := range winner {
 		if lv, exists := out[k]; exists {
 			wMap, wIsMap := wv.(map[string]any)
@@ -474,10 +473,10 @@ func computeExpiresAt(fetchedAt time.Time, h http.Header, fallback time.Duration
 		fallback = defaultIncludeTTL
 	}
 	if cc != "" {
-		for _, part := range strings.Split(cc, ",") {
+		for part := range strings.SplitSeq(cc, ",") {
 			p := strings.TrimSpace(strings.ToLower(part))
-			if strings.HasPrefix(p, "max-age=") {
-				v := strings.TrimPrefix(p, "max-age=")
+			if after, ok := strings.CutPrefix(p, "max-age="); ok {
+				v := after
 				if secs, err := strconv.Atoi(strings.TrimSpace(v)); err == nil && secs >= 0 {
 					if ttl := time.Duration(secs) * time.Second; ttl > fallback {
 						return fetchedAt.Add(ttl)

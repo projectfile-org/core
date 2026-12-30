@@ -512,16 +512,14 @@ func TestLoadResetConcurrent(t *testing.T) {
 
 	var wg sync.WaitGroup
 	for range 8 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for range 50 {
 				_ = Load()
 				Reset()
 				SetIgnored(false)
 				SetIgnored(true)
 			}
-		}()
+		})
 	}
 	wg.Wait()
 

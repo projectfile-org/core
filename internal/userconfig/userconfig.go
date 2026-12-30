@@ -24,6 +24,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -50,16 +51,16 @@ const (
 // Field tags cover all three supported encodings (TOML, YAML, JSON) so the
 // same struct decodes any of cli.{toml,yaml,yml,json}.
 type Config struct {
-	Init         InitSection         `toml:"init,omitempty"         yaml:"init,omitempty"         json:"init,omitempty"`
-	Identity     IdentitySection     `toml:"identity,omitempty"     yaml:"identity,omitempty"     json:"identity,omitempty"`
-	Copyright    CopyrightSection    `toml:"copyright,omitempty"    yaml:"copyright,omitempty"    json:"copyright,omitempty"`
-	Funding      FundingSection      `toml:"funding,omitempty"      yaml:"funding,omitempty"      json:"funding,omitempty"`
-	Security     SecuritySection     `toml:"security,omitempty"     yaml:"security,omitempty"     json:"security,omitempty"`
-	Conventions  ConventionsSection  `toml:"conventions,omitempty"   yaml:"conventions,omitempty"   json:"conventions,omitempty"`
-	Contributing ContributingSection `toml:"contributing,omitempty" yaml:"contributing,omitempty" json:"contributing,omitempty"`
-	Support      SupportSection      `toml:"support,omitempty"      yaml:"support,omitempty"      json:"support,omitempty"`
-	Scan         ScanSection         `toml:"scan,omitempty"         yaml:"scan,omitempty"         json:"scan,omitempty"`
-	Generate     GenerateSection     `toml:"generate,omitempty"     yaml:"generate,omitempty"     json:"generate,omitempty"`
+	Init         InitSection         `toml:"init,omitempty"         yaml:"init,omitempty"         json:"init"`
+	Identity     IdentitySection     `toml:"identity,omitempty"     yaml:"identity,omitempty"     json:"identity"`
+	Copyright    CopyrightSection    `toml:"copyright,omitempty"    yaml:"copyright,omitempty"    json:"copyright"`
+	Funding      FundingSection      `toml:"funding,omitempty"      yaml:"funding,omitempty"      json:"funding"`
+	Security     SecuritySection     `toml:"security,omitempty"     yaml:"security,omitempty"     json:"security"`
+	Conventions  ConventionsSection  `toml:"conventions,omitempty"   yaml:"conventions,omitempty"   json:"conventions"`
+	Contributing ContributingSection `toml:"contributing,omitempty" yaml:"contributing,omitempty" json:"contributing"`
+	Support      SupportSection      `toml:"support,omitempty"      yaml:"support,omitempty"      json:"support"`
+	Scan         ScanSection         `toml:"scan,omitempty"         yaml:"scan,omitempty"         json:"scan"`
+	Generate     GenerateSection     `toml:"generate,omitempty"     yaml:"generate,omitempty"     json:"generate"`
 }
 
 // InitSection holds defaults the `init` wizard consults before prompting.
@@ -227,9 +228,7 @@ func cloneConfig(c *Config) *Config {
 	out.Scan.PrivateHosts = append([]string(nil), c.Scan.PrivateHosts...)
 	if c.Generate.Defaults != nil {
 		m := make(map[string]TargetDefault, len(c.Generate.Defaults))
-		for k, v := range c.Generate.Defaults {
-			m[k] = v
-		}
+		maps.Copy(m, c.Generate.Defaults)
 		out.Generate.Defaults = m
 	}
 	return &out

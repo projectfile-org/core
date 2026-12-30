@@ -84,7 +84,7 @@ type Options struct {
 // IsCompound returns true when id contains OR / AND / WITH as standalone
 // tokens, the SPDX spec's compound expression operators.
 func IsCompound(id string) bool {
-	for _, tok := range strings.Fields(id) {
+	for tok := range strings.FieldsSeq(id) {
 		switch strings.ToUpper(tok) {
 		case "OR", "AND", "WITH":
 			return true

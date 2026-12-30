@@ -4,6 +4,8 @@
 
 package projectfile
 
+import "maps"
+
 // Clone returns a deep-copy of the document so callers (notably the dry-run
 // planning path in sync/core) can mutate without touching the original.
 func (doc *Document) Clone() *Document {
@@ -22,9 +24,7 @@ func (doc *Document) Clone() *Document {
 	cp.Includes = cloneStrings(doc.Includes)
 	if doc.IncludePins != nil {
 		cp.IncludePins = make(map[string]string, len(doc.IncludePins))
-		for k, v := range doc.IncludePins {
-			cp.IncludePins[k] = v
-		}
+		maps.Copy(cp.IncludePins, doc.IncludePins)
 	}
 	cp.Requirements = cloneRequirements(doc.Requirements)
 	cp.Links = cloneLinks(doc.Links)
@@ -48,9 +48,7 @@ func cloneLocalizedString(ls *LocalizedString) *LocalizedString {
 	cp := *ls
 	if ls.Langs != nil {
 		cp.Langs = make(map[string]string, len(ls.Langs))
-		for k, v := range ls.Langs {
-			cp.Langs[k] = v
-		}
+		maps.Copy(cp.Langs, ls.Langs)
 	}
 	return &cp
 }
@@ -125,9 +123,7 @@ func cloneRequirements(r *Requirements) *Requirements {
 	cp.Browsers = cloneAny(r.Browsers)
 	if r.Runtime != nil {
 		cp.Runtime = make(map[string]string, len(r.Runtime))
-		for k, v := range r.Runtime {
-			cp.Runtime[k] = v
-		}
+		maps.Copy(cp.Runtime, r.Runtime)
 	}
 	cp.Extra = cloneAnyMap(r.Extra)
 	return &cp

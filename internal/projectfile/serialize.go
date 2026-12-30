@@ -4,6 +4,8 @@
 
 package projectfile
 
+import "maps"
+
 import "strings"
 
 // keyURL is the canonical map/struct key for any "url" field — repository,
@@ -147,9 +149,7 @@ func collectExtra(m map[string]any, known map[string]bool) map[string]any {
 // Caller already wrote the known keys, so there is no collision risk. No-op
 // when extra is empty/nil.
 func mergeExtra(m map[string]any, extra map[string]any) {
-	for k, v := range extra {
-		m[k] = v
-	}
+	maps.Copy(m, extra)
 }
 
 func (doc *Document) ToMap() map[string]any {

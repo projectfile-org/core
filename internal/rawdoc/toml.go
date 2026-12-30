@@ -6,6 +6,7 @@ package rawdoc
 
 import (
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/pelletier/go-toml/v2"
@@ -80,9 +81,7 @@ func (om *OrderedTOML) Delete(key string) {
 // lose key order — use Keys() to walk explicitly.
 func (om *OrderedTOML) AsMap() map[string]any {
 	cp := make(map[string]any, len(om.data))
-	for k, v := range om.data {
-		cp[k] = v
-	}
+	maps.Copy(cp, om.data)
 	return cp
 }
 
@@ -144,7 +143,7 @@ func topLevelTOMLKeyOrder(data []byte, parsed map[string]any) []string {
 		order = append(order, k)
 	}
 
-	for _, raw := range strings.Split(string(data), "\n") {
+	for raw := range strings.SplitSeq(string(data), "\n") {
 		line := strings.TrimLeft(raw, " \t")
 		if !strings.HasPrefix(line, "#") {
 			switch {
